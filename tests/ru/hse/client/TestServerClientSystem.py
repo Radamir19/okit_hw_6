@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 import shutil
-import socket
+import re
 
 # The fixture starts the Java server distributed with this assignment.
 import subprocess  # nosec B404
@@ -13,15 +13,17 @@ import pytest
 from ru.hse.client.Client import Client
 
 
-def _wait_port(process, log_path, timeout=15):
-    until = time.monotonic() + timeout
-    while time.monotonic() < until and process.poll() is None:
-        try:
-            with socket.create_connection(("127.0.0.1", 7000), timeout=0.3):
-                return
-        except OSError:
-            time.sleep(0.1)
-    raise RuntimeError(f"Java server failed to start.\n{log_path.read_text()[-4000:]}")
+def _wait_for_server(process, log_path, timeout=30):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline and process.poll() is None:
+        output = log_path.read_text(encoding="utf-8", errors="replace")
+        port = re.search(r"Listening on http://localhost:(\d+)/", output)
+        # The supplied server prints this only after installing the last route.
+        if port and "Server is running on http://localhost:" in output:
+            return f"http://127.0.0.1:{port.group(1)}"
+        time.sleep(0.1)
+    output = log_path.read_text(encoding="utf-8", errors="replace")
+    raise RuntimeError(f"Java server failed to start.\n{output[-4000:]}")
 
 
 def _stop(process):
@@ -51,7 +53,7 @@ def server_for_tests(tmp_path_factory):
     with log_path.open("w", encoding="utf-8") as log:
         # The executable comes from PATH and the local jar path is fixed.
         process = subprocess.Popen(  # nosec B603
-            [java, "-jar", str(jar)],
+            [java, "-jar", str(jar), "0"],
             cwd=directory,
             stdin=subprocess.PIPE,
             stdout=log,
@@ -59,8 +61,7 @@ def server_for_tests(tmp_path_factory):
             text=True,
         )
         try:
-            _wait_port(process, log_path)
-            yield "http://127.0.0.1:7000"
+            yield _wait_for_server(process, log_path)
         finally:
             _stop(process)
 
