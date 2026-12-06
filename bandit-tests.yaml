@@ -1,0 +1,5 @@
+# pytest uses assert in its test functions. Production code has no exclusions.
+assert_used:
+  skips:
+    - '*/Test*.py'
+    - '*/test_*.py'

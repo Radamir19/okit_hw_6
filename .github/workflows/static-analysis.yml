@@ -1,0 +1,54 @@
+name: Static analysis
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-ci.txt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install dependencies
+        run: python -m pip install -r requirements-ci.txt
+      - name: 1. Black
+        run: bash scripts/check.sh black
+      - name: 2. Flake8
+        run: bash scripts/check.sh flake8
+      - name: 3. Cognitive complexity
+        run: bash scripts/check.sh complexity
+      - name: 4. Pyrefly
+        run: bash scripts/check.sh pyrefly
+      - name: 5. Vulture (src)
+        run: bash scripts/check.sh vulture
+      - name: 6. Bandit (src)
+        run: bash scripts/check.sh bandit
+      - name: 7. Pytest
+        run: bash scripts/check.sh pytest
+      - name: 8. Vulture (tests)
+        run: bash scripts/check.sh vulture-tests
+      - name: 9. Bandit (tests)
+        run: bash scripts/check.sh bandit-tests
+      - name: Publish job summary
+        if: always() && hashFiles('reports/factual.md') != ''
+        run: cat reports/factual.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload factual report
+        if: always() && hashFiles('reports/factual.md') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: static-analysis-report
+          path: reports/factual.md
+          if-no-files-found: error
