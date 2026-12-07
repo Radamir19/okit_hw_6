@@ -7,7 +7,7 @@ Python-клиент учебного сервера счетов. Проект �
 В Linux или macOS понадобятся Python 3.12, Java 21 и Bash. Из корня репозитория выполните команды ниже.
 
 ```bash
-python3.12 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-ci.txt
 bash scripts/check.sh
